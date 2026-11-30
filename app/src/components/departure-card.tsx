@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { TanaColors } from '@/constants/tana';
+import { Icon } from '@/components/icon';
+import { Card, RouteGlyph, SourceBadge } from '@/components/ui';
+import { Space, Type, UI } from '@/constants/tana';
 import type { Board } from '@/hooks/use-nearby-departures';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useTheme } from '@/hooks/use-theme';
 import type { Departure } from '@/lib/api';
 
 /** Buses that left more than a minute ago drop off the card until the next refresh replaces them. */
@@ -15,114 +15,126 @@ export function formatDistance(m: number) {
 }
 
 /**
- * "Due" under 30 s, a ticking m:ss under 10 min, whole minutes under an hour, then the clock time.
- * The API sends Gaborone local time (+02:00), so HH:MM is read straight from the ISO string.
+ * When the bus reaches this stop: "Now", "in 4 min", or "at 06:14" an hour or more ahead.
+ * Never "4:12", which reads like a clock time. The API sends Gaborone local time (+02:00),
+ * so HH:MM is read straight from the ISO string.
  */
-function formatCountdown(ms: number, iso: string) {
-  if (ms < 30_000) return 'Due';
-  const totalS = Math.round(ms / 1000);
-  if (totalS < 600) return `${Math.floor(totalS / 60)}:${String(totalS % 60).padStart(2, '0')}`;
-  if (ms < 3_600_000) return `${Math.round(ms / 60_000)} min`;
-  return iso.slice(11, 16);
+export function arrivalText(ms: number, iso: string): { prefix: string; value: string; spoken: string } {
+  if (ms < 60_000) return { prefix: '', value: 'Now', spoken: 'arriving now' };
+  if (ms < 3_600_000) {
+    const min = Math.ceil(ms / 60_000);
+    return { prefix: 'in', value: `${min} min`, spoken: `arrives in ${min} minute${min === 1 ? '' : 's'}` };
+  }
+  const at = iso.slice(11, 16);
+  return { prefix: 'at', value: at, spoken: `arrives at ${at}` };
 }
 
-function spokenCountdown(ms: number, iso: string) {
-  if (ms < 30_000) return 'due now';
-  if (ms >= 3_600_000) return `at ${iso.slice(11, 16)}`;
-  const min = Math.max(1, Math.round(ms / 60_000));
-  return `in ${min} minute${min === 1 ? '' : 's'}`;
+export function upcomingDepartures(departures: Departure[], now: number) {
+  return departures.map((d) => ({ d, ms: Date.parse(d.time) - now })).filter(({ ms }) => ms > GONE_AFTER_MS);
 }
 
-export function DepartureCard({ board, now, highlight }: { board: Board; now: number; highlight?: boolean }) {
-  const theme = useTheme();
-  const scheme = useColorScheme();
-  const { stop } = board;
-  const upcoming = board.departures
-    .map((d) => ({ d, ms: Date.parse(d.time) - now }))
-    .filter(({ ms }) => ms > GONE_AFTER_MS);
-
+/** Column labels so it's clear the times are arrivals at this stop. */
+export function DepartureHeader() {
   return (
-    <View
-      style={[
-        styles.card,
-        // White cards on the light grey screen; raised grey cards on black.
-        { backgroundColor: scheme === 'dark' ? theme.backgroundElement : '#FFFFFF' },
-        highlight && { borderColor: TanaColors.primary, borderWidth: 2 },
-      ]}>
-      <Pressable
-        style={styles.header}
-        onPress={() => router.push({ pathname: '/stop/[id]', params: { id: stop.id } })}
-        accessibilityRole="button"
-        accessibilityLabel={`${stop.name} stop details`}>
-        <Text style={[styles.stopName, { color: theme.text }]} numberOfLines={1}>
-          {stop.name}
-        </Text>
-        {stop.distance_m !== null && (
-          <Text style={[styles.distance, { color: theme.textSecondary }]}>{formatDistance(stop.distance_m)}</Text>
-        )}
-        <Text style={[styles.chevron, { color: theme.textSecondary }]}>›</Text>
-      </Pressable>
-
-      {upcoming.length === 0 ? (
-        <Text style={[styles.empty, { color: theme.textSecondary }]}>No more buses today.</Text>
-      ) : (
-        upcoming.map(({ d, ms }) => <DepartureRow key={`${d.trip_id}-${d.source}`} d={d} ms={ms} />)
-      )}
+    <View style={styles.columns} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <Text style={styles.columnLabel}>Bus to</Text>
+      <Text style={styles.columnLabel}>Arrives here</Text>
     </View>
   );
 }
 
-function DepartureRow({ d, ms }: { d: Departure; ms: number }) {
-  const theme = useTheme();
+export function DepartureCard({ board, now, nearest }: { board: Board; now: number; nearest?: boolean }) {
+  const { stop } = board;
+  const upcoming = upcomingDepartures(board.departures, now);
+
+  return (
+    <Card style={styles.card}>
+      <Pressable
+        style={styles.header}
+        onPress={() => router.push({ pathname: '/stop/[id]', params: { id: stop.id } })}
+        accessibilityRole="button"
+        accessibilityLabel={`${stop.name} stop${nearest ? ', nearest to you' : ''}. Open all departures.`}>
+        <View style={styles.titleBlock}>
+          <Text style={Type.heading} numberOfLines={1}>
+            {stop.name}
+          </Text>
+          <View style={styles.meta}>
+            {nearest && (
+              <>
+                <Icon name="location" size={12} color={UI.primaryInk} />
+                <Text style={[Type.caption, { color: UI.primaryInk }]}>Nearest stop</Text>
+              </>
+            )}
+            {stop.distance_m !== null && (
+              <>
+                {nearest && <Text style={Type.caption}>·</Text>}
+                <Icon name="walk" size={12} color={UI.textSecondary} />
+                <Text style={Type.caption}>{formatDistance(stop.distance_m)} away</Text>
+              </>
+            )}
+          </View>
+        </View>
+        <Icon name="chevron" size={14} color={UI.textTertiary} />
+      </Pressable>
+
+      {upcoming.length === 0 ? (
+        <Text style={Type.subhead}>No more buses today.</Text>
+      ) : (
+        <View style={styles.rows}>
+          <DepartureHeader />
+          {upcoming.map(({ d, ms }) => (
+            <DepartureRow key={`${d.trip_id}-${d.source}`} d={d} ms={ms} />
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+export function DepartureRow({ d, ms }: { d: Departure; ms: number }) {
   const live = d.source === 'live';
+  const arrival = arrivalText(ms, d.time);
   return (
     <View
-      style={[styles.row, { borderTopColor: theme.backgroundSelected }]}
+      style={styles.row}
       accessible
-      accessibilityLabel={`${d.route_name} to ${d.headsign}, ${spokenCountdown(ms, d.time)}, ${live ? 'live' : 'scheduled'}`}>
-      <View style={[styles.routeBar, { backgroundColor: d.route_color }]} />
+      accessibilityLabel={`${d.route_name} bus to ${d.headsign}, ${arrival.spoken}, ${live ? 'live estimate' : 'scheduled time'}`}>
+      <RouteGlyph color={d.route_color} size={36} />
       <View style={styles.rowMain}>
-        <Text style={[styles.headsign, { color: theme.text }]} numberOfLines={1}>
-          to {d.headsign}
+        <Text style={Type.body} numberOfLines={1}>
+          {d.headsign}
         </Text>
-        <Text style={[styles.routeName, { color: theme.textSecondary }]} numberOfLines={1}>
+        <Text style={Type.caption} numberOfLines={1}>
           {d.route_name}
         </Text>
       </View>
       <View style={styles.rowEnd}>
-        <Text style={[styles.countdown, { color: theme.text }]}>{formatCountdown(ms, d.time)}</Text>
-        <View style={styles.badge}>
-          <View style={[styles.dot, { backgroundColor: live ? TanaColors.live : TanaColors.scheduled }]} />
-          <Text style={[styles.badgeText, { color: live ? TanaColors.live : theme.textSecondary }]}>
-            {live ? 'Live' : 'Scheduled'}
-          </Text>
-        </View>
+        <Text style={[Type.figure, !live && { color: UI.textSecondary }]}>
+          {arrival.prefix ? <Text style={styles.prefix}>{arrival.prefix} </Text> : null}
+          {arrival.value}
+        </Text>
+        <SourceBadge live={live} size="sm" />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 14, paddingHorizontal: 14, paddingBottom: 4, borderWidth: 2, borderColor: 'transparent' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
-  stopName: { flex: 1, fontSize: 17, fontWeight: '700' },
-  distance: { fontSize: 13 },
-  chevron: { fontSize: 22, marginTop: -2 },
-  empty: { fontSize: 14, paddingBottom: 12 },
-  row: {
+  card: { gap: Space.xl },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  titleBlock: { flex: 1, gap: Space.xs },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: Space.xs },
+  rows: { gap: Space.lg },
+  columns: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'space-between',
+    paddingBottom: Space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: UI.hairline,
   },
-  routeBar: { width: 5, alignSelf: 'stretch', borderRadius: 3 },
-  rowMain: { flex: 1 },
-  headsign: { fontSize: 15, fontWeight: '600' },
-  routeName: { fontSize: 12, marginTop: 1 },
-  rowEnd: { alignItems: 'flex-end' },
-  countdown: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 },
-  dot: { width: 7, height: 7, borderRadius: 4 },
-  badgeText: { fontSize: 11, fontWeight: '600' },
+  columnLabel: { fontSize: 11, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', color: UI.textTertiary },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  rowMain: { flex: 1, gap: 2 },
+  rowEnd: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  prefix: { fontSize: 13, fontWeight: '500', letterSpacing: 0, color: UI.textSecondary },
 });

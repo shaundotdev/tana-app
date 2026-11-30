@@ -1,9 +1,11 @@
 import { Stack } from 'expo-router';
 
+import { headerOptions } from '@/constants/header';
+
 export default function DriverLayout() {
   return (
-    <Stack>
-      <Stack.Screen name="driver" options={{ title: 'Driver mode' }} />
+    <Stack screenOptions={headerOptions}>
+      <Stack.Screen name="driver" options={{ title: 'Driver mode', headerTitle: '' }} />
     </Stack>
   );
 }

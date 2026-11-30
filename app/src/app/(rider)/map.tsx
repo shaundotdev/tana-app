@@ -2,48 +2,80 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/icon';
 import { RouteMap } from '@/components/route-map';
-import { TanaColors } from '@/constants/tana';
+import { RouteGlyph } from '@/components/ui';
+import { Radius, Shadow, Space, Type, UI } from '@/constants/tana';
+import { type LiveStatus, useLiveVehicles } from '@/hooks/use-live-vehicles';
 import { useRoutes } from '@/hooks/use-routes';
 
 const IOS_NAV_BAR = 54;
 
+const LIVE_DOT: Record<LiveStatus, string> = {
+  live: UI.mintInk,
+  connecting: UI.butterInk,
+  offline: UI.roseInk,
+};
+
+function liveLabel(status: LiveStatus, count: number) {
+  if (status === 'connecting') return 'Connecting…';
+  if (status === 'offline') return 'Offline, retrying…';
+  if (count === 0) return 'No buses running';
+  return `${count} bus${count === 1 ? '' : 'es'} live`;
+}
+
 export default function MapScreen() {
   const { status, routes, reload, ...rest } = useRoutes();
   const insets = useSafeAreaInsets();
+  const { vehicles, status: liveStatus } = useLiveVehicles(routes.map((r) => r.id));
   // iOS draws the see-through nav bar over the map; Android lays the map out below its bar.
-  const bannerTop = { top: Platform.OS === 'ios' ? insets.top + IOS_NAV_BAR + 12 : 12 };
+  const pillTop = { top: Platform.OS === 'ios' ? insets.top + IOS_NAV_BAR + Space.md : Space.md };
 
   return (
     <View style={styles.container}>
-      <RouteMap routes={routes} onStopPress={(id) => router.push({ pathname: '/stop/[id]', params: { id } })} />
+      <RouteMap
+        routes={routes}
+        vehicles={vehicles}
+        onStopPress={(id) => router.push({ pathname: '/stop/[id]', params: { id } })}
+      />
 
       {status === 'loading' && routes.length === 0 && (
-        <View style={[styles.banner, bannerTop]}>
-          <ActivityIndicator color={TanaColors.primary} />
-          <Text style={styles.bannerText}>Loading routes…</Text>
+        <View style={[styles.pill, pillTop]}>
+          <ActivityIndicator size="small" color={UI.primaryInk} />
+          <Text style={styles.pillText}>Loading routes…</Text>
+        </View>
+      )}
+      {routes.length > 0 && status !== 'error' && (
+        <View style={[styles.pill, pillTop]} accessibilityLiveRegion="polite">
+          <View style={[styles.liveDot, { backgroundColor: LIVE_DOT[liveStatus] }]} />
+          <Text style={styles.pillText}>{liveLabel(liveStatus, vehicles.length)}</Text>
         </View>
       )}
       {status === 'error' && (
-        <Pressable style={[styles.banner, styles.error, bannerTop]} onPress={reload}>
-          <Text style={styles.bannerText}>{'message' in rest ? rest.message : 'Something went wrong.'}</Text>
-          <Text style={styles.retry}>Tap to retry</Text>
+        <Pressable style={[styles.pill, styles.errorPill, pillTop]} onPress={reload} accessibilityRole="button">
+          <Icon name="warning" size={16} color={UI.roseInk} />
+          <Text style={[styles.pillText, { color: UI.roseInk }]} numberOfLines={2}>
+            {'message' in rest ? rest.message : 'Something went wrong.'} Tap to retry.
+          </Text>
         </Pressable>
       )}
 
       {routes.length > 0 && (
-        <View style={[styles.legend, { paddingBottom: 12 + insets.bottom }]}>
+        <View style={[styles.sheet, { paddingBottom: Space.xl + insets.bottom }]}>
           {routes.map((r) => (
             <Pressable
               key={r.id}
-              style={styles.legendRow}
-              onPress={() => router.push({ pathname: '/route/[id]', params: { id: r.id } })}>
-              <View style={[styles.swatch, { backgroundColor: r.color }]} />
-              <Text style={styles.legendText}>{r.name}</Text>
-              <Text style={styles.chevron}>›</Text>
+              style={({ pressed }) => [styles.routeRow, pressed && { opacity: 0.6 }]}
+              onPress={() => router.push({ pathname: '/route/[id]', params: { id: r.id } })}
+              accessibilityRole="button">
+              <RouteGlyph color={r.color} size={36} />
+              <Text style={[Type.body, styles.routeName]} numberOfLines={1}>
+                {r.name}
+              </Text>
+              <Icon name="chevron" size={14} color={UI.textTertiary} />
             </Pressable>
           ))}
-          <Text style={styles.note}>Concept app · simulated buses · sample timetable</Text>
+          <Text style={[Type.micro, styles.note]}>Concept app · simulated buses</Text>
         </View>
       )}
     </View>
@@ -52,44 +84,35 @@ export default function MapScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  banner: {
+  pill: {
     position: 'absolute',
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
+    gap: Space.sm,
+    backgroundColor: UI.surface,
+    paddingHorizontal: Space.lg,
     paddingVertical: 10,
-    borderRadius: 20,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
+    borderRadius: Radius.pill,
+    ...Shadow.float,
   },
-  error: { backgroundColor: '#FDECEC', flexDirection: 'column', gap: 2, marginHorizontal: 16 },
-  bannerText: { fontSize: 14, color: '#1F2A26' },
-  retry: { fontSize: 13, fontWeight: '600', color: '#B42318' },
-  legend: {
+  errorPill: { backgroundColor: UI.rose, marginHorizontal: Space.xl },
+  pillText: { fontSize: 14, fontWeight: '500', color: UI.text, flexShrink: 1 },
+  liveDot: { width: 8, height: 8, borderRadius: 4 },
+  sheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    paddingTop: 8,
-    paddingHorizontal: 16,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: -2 },
+    backgroundColor: UI.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: Space.md,
+    paddingHorizontal: Space.xl,
+    gap: Space.xs,
+    ...Shadow.float,
   },
-  legendRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 12 },
-  swatch: { width: 28, height: 6, borderRadius: 3 },
-  legendText: { flex: 1, fontSize: 15, fontWeight: '600', color: '#1F2A26' },
-  chevron: { fontSize: 22, color: '#9AA8A2' },
-  note: { fontSize: 11, color: '#7A8A83', textAlign: 'center', marginTop: 4 },
+  routeRow: { flexDirection: 'row', alignItems: 'center', gap: Space.lg, paddingVertical: Space.md },
+  routeName: { flex: 1 },
+  note: { textAlign: 'center', marginTop: Space.sm },
 });

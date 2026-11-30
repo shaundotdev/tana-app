@@ -59,6 +59,28 @@ export type StopDepartures = {
   note: string;
 };
 
+/** A bus on the live layer (api/app/schemas.py VehicleOut). Simulated and real buses look the same. */
+export type Vehicle = {
+  vehicle_id: string;
+  trip_id: string;
+  route_id: string;
+  direction: 'outbound' | 'inbound';
+  lat: number;
+  lon: number;
+  dist_along_m: number;
+  speed_kmh: number | null;
+  off_route: boolean;
+  next_stop_id: string | null;
+  next_stop_eta_s: number | null;
+  reported_at: string;
+};
+
+/** Messages on WS /live/routes/{id}: a snapshot on connect, then one message per change. */
+export type LiveMessage =
+  | { type: 'snapshot'; route_id: string; vehicles: Vehicle[] }
+  | { type: 'vehicle'; vehicle: Vehicle }
+  | { type: 'removed'; vehicle_id: string };
+
 export class ApiError extends Error {}
 
 async function get<T>(path: string): Promise<T> {
