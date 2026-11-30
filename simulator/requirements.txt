@@ -1,0 +1,2 @@
+httpx
+shapely>=2.0
