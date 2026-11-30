@@ -28,7 +28,8 @@ python -m seed.seed               # (from api/) wipe and re-seed after editing a
 pytest                            # (from api/) run the API tests
 
 # Simulator (separate terminal)
-python simulator/simulate.py      # API_URL env var overrides http://localhost:8000
+python simulator/simulate.py      # env: API_URL (http://localhost:8000), SPEEDUP (1; try 5 for demos)
+pytest simulator                  # simulator tests
 
 # App (separate terminal)
 cd app
@@ -45,3 +46,30 @@ Postgres instead.
 
 `react-native-maps`, `expo-location` and `expo-notifications` need a development build for full
 functionality (`npx expo run:android`, or `npx eas-cli@latest build --profile development`).
+
+## How the simulator works
+
+The simulator posts to the **same endpoint as the driver app** (`POST /driver/positions`), so the backend
+treats fake and real buses the same way.
+
+1. It loads each route line and timetable from the API and puts 2 buses on each route, starting at opposite ends.
+2. Every 3 s it moves each bus along the line at 30–40 km/h, with small random speed changes so ETAs look
+   realistic. Buses slow to half speed in the last 150 m before a stop.
+3. Buses wait 20–30 s at each stop and turn around at the end of the route.
+4. Each run uses the ID of the nearest scheduled trip (e.g. `phakalane-gamecity-out-1700`), so the API
+   shows the live bus in place of its timetable entry instead of listing both.
+
+## Deploy (free)
+
+The API runs on Render's free tier with the simulator embedded (`RUN_SIMULATOR=1`), so only one service
+has to stay on. Postgres comes from Neon's free tier.
+
+1. **Neon:** create a project at neon.tech and copy the connection string (`postgresql://...`).
+2. **Render:** New → Blueprint → pick this repo. Render reads [`render.yaml`](render.yaml) and asks for
+   `DATABASE_URL`. Paste the Neon string. The API creates and seeds its tables on first start.
+3. **Keep it awake:** free Render services sleep after ~15 min without outside requests, which would stop
+   the buses. A free uptime monitor (e.g. UptimeRobot) hitting `https://<your-app>.onrender.com/health`
+   every 5 minutes keeps it running.
+
+To run the simulator as its own process instead (any host with background workers), leave
+`RUN_SIMULATOR` unset and run `python simulator/simulate.py` with `API_URL` pointing at the API.

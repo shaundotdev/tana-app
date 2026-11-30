@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from .db import SessionLocal, get_db
+from .embedded_sim import start_if_enabled
 from .eta import RouteShape, eta_seconds, load_shapes
 from .geo import haversine_m
 from .live import LiveStore, Position, VehicleState
@@ -52,6 +53,7 @@ async def lifespan(_: FastAPI):
         shapes.clear()
         shapes.update(load_shapes(db))
     task = asyncio.create_task(_prune_loop())
+    start_if_enabled()
     yield
     task.cancel()
     with suppress(asyncio.CancelledError):

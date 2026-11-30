@@ -1,2 +1,3 @@
 httpx
 shapely>=2.0
+tzdata
