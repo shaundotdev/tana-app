@@ -10,7 +10,10 @@ if url.startswith("postgres://"):
 elif url.startswith("postgresql://"):
     url = url.replace("postgresql://", "postgresql+psycopg://", 1)
 
-engine = create_engine(url)
+# Neon's free tier suspends the database after ~5 idle minutes, closing pooled connections.
+# pre_ping checks each connection before use and reconnects instead of failing with a 500;
+# recycle retires connections before they get that old anyway.
+engine = create_engine(url, pool_pre_ping=True, pool_recycle=240)
 SessionLocal = sessionmaker(bind=engine)
 
 
