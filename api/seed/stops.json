@@ -1,1 +1,13 @@
-[]
+[
+  {"id": "phakalane", "name": "Phakalane", "lat": -24.565, "lon": 25.965, "placeholder": true},
+  {"id": "sebele", "name": "Sebele", "lat": -24.585, "lon": 25.945, "placeholder": true},
+  {"id": "broadhurst", "name": "Broadhurst", "lat": -24.637, "lon": 25.924, "placeholder": true},
+  {"id": "main-mall", "name": "Main Mall", "lat": -24.655, "lon": 25.909, "placeholder": true},
+  {"id": "bus-rank", "name": "Bus Rank", "lat": -24.660, "lon": 25.903, "placeholder": true},
+  {"id": "game-city", "name": "Game City", "lat": -24.695, "lon": 25.874, "placeholder": true},
+  {"id": "tlokweng", "name": "Tlokweng", "lat": -24.665, "lon": 25.975, "placeholder": true},
+  {"id": "riverwalk", "name": "Riverwalk", "lat": -24.668, "lon": 25.931, "placeholder": true},
+  {"id": "ub", "name": "University of Botswana", "lat": -24.661, "lon": 25.927, "placeholder": true},
+  {"id": "mogoditshane", "name": "Mogoditshane", "lat": -24.625, "lon": 25.865, "placeholder": true},
+  {"id": "metsimotlhabe", "name": "Metsimotlhabe", "lat": -24.553, "lon": 25.805, "placeholder": true}
+]

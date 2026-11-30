@@ -1,4 +1,40 @@
 {
   "type": "FeatureCollection",
-  "features": []
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "phakalane-gamecity",
+        "name": "Phakalane – Game City",
+        "color": "#0B6E4F",
+        "stop_ids": ["phakalane", "sebele", "broadhurst", "main-mall", "bus-rank", "game-city"],
+        "placeholder": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [25.965, -24.565], [25.945, -24.585], [25.932, -24.612], [25.924, -24.637],
+          [25.909, -24.655], [25.903, -24.660], [25.890, -24.678], [25.874, -24.695]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tlokweng-metsimotlhabe",
+        "name": "Tlokweng – Metsimotlhabe",
+        "color": "#C2410C",
+        "stop_ids": ["tlokweng", "riverwalk", "ub", "main-mall", "bus-rank", "mogoditshane", "metsimotlhabe"],
+        "placeholder": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [25.975, -24.665], [25.952, -24.667], [25.931, -24.668], [25.927, -24.661],
+          [25.909, -24.655], [25.903, -24.660], [25.885, -24.642], [25.865, -24.625],
+          [25.835, -24.590], [25.805, -24.553]
+        ]
+      }
+    }
+  ]
 }

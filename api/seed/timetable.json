@@ -1,4 +1,8 @@
 {
-  "note": "sample timetable - TANA has not published one",
-  "routes": {}
+  "note": "Sample timetable - TANA has not published one",
+  "timezone": "Africa/Gaborone",
+  "routes": {
+    "phakalane-gamecity": {"headway_min": 30, "first": "06:00", "last": "19:00", "avg_speed_kmh": 25, "dwell_min": 0.5},
+    "tlokweng-metsimotlhabe": {"headway_min": 30, "first": "06:15", "last": "19:15", "avg_speed_kmh": 25, "dwell_min": 0.5}
+  }
 }
