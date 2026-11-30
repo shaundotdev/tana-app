@@ -1,20 +1,23 @@
-import { Link } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { ModeSwitch } from '@/components/mode-switch';
 import { TanaColors } from '@/constants/tana';
 
 // Day 8: pick a route, Start/End trip, send expo-location GPS every 5 s, status light.
 export default function DriverHome() {
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Driver mode</Text>
-      <Link href="/home" style={styles.link}>Back to rider mode</Link>
-    </View>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.container}>
+      <ModeSwitch current="driver" />
+      <View>
+        <Text style={styles.title}>Driver mode</Text>
+        <Text style={styles.subtitle}>Share your bus location with riders.</Text>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, gap: 16 },
-  title: { fontSize: 24, fontWeight: '700', color: TanaColors.primary },
-  link: { fontSize: 16, color: TanaColors.primary, textDecorationLine: 'underline' },
+  container: { padding: 20, gap: 20 },
+  title: { fontSize: 28, fontWeight: '700', color: TanaColors.primary },
+  subtitle: { fontSize: 15, color: '#5B6B64' },
 });

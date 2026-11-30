@@ -1,6 +1,16 @@
 import { Redirect } from 'expo-router';
+import { useEffect, useState } from 'react';
 
-// Rider mode is the default entry point; driver mode is reachable via the mode switch.
+import { type AppMode, getSavedMode } from '@/lib/mode';
+
+/** Reopens the app in the last-used mode (rider by default). */
 export default function Index() {
-  return <Redirect href="/home" />;
+  const [mode, setMode] = useState<AppMode | null>(null);
+
+  useEffect(() => {
+    getSavedMode().then(setMode);
+  }, []);
+
+  if (mode === null) return null; // splash screen is still showing
+  return <Redirect href={mode === 'driver' ? '/driver' : '/home'} />;
 }

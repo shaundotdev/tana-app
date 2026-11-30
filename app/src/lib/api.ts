@@ -1,0 +1,82 @@
+import { API_URL } from '@/lib/config';
+
+// Mirrors api/app/schemas.py.
+export type LngLat = [number, number];
+
+export type RouteSummary = {
+  id: string;
+  name: string;
+  color: string;
+  length_m: number;
+  stop_count: number;
+};
+
+export type RouteStop = {
+  seq: number;
+  stop_id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  dist_m: number;
+  offset_min: number;
+};
+
+export type RouteDetail = {
+  id: string;
+  name: string;
+  color: string;
+  length_m: number;
+  geometry: { type: 'LineString'; coordinates: LngLat[] };
+  stops: RouteStop[];
+  timetable: { headway_min: number; first_departure: string; last_departure: string; note: string };
+};
+
+export type NearbyStop = {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  distance_m: number;
+  route_ids: string[];
+};
+
+export type Departure = {
+  route_id: string;
+  route_name: string;
+  route_color: string;
+  direction: 'outbound' | 'inbound';
+  headsign: string;
+  trip_id: string;
+  time: string;
+  minutes_away: number;
+  source: 'scheduled' | 'live';
+  vehicle_id: string | null;
+};
+
+export type StopDepartures = {
+  stop: { id: string; name: string; lat: number; lon: number };
+  departures: Departure[];
+  note: string;
+};
+
+export class ApiError extends Error {}
+
+async function get<T>(path: string): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`);
+  } catch {
+    throw new ApiError(`Can't reach the server (${API_URL}).`);
+  }
+  if (!res.ok) throw new ApiError(`Server error ${res.status} for ${path}`);
+  return (await res.json()) as T;
+}
+
+export const api = {
+  routes: () => get<RouteSummary[]>('/routes'),
+  route: (id: string) => get<RouteDetail>(`/routes/${encodeURIComponent(id)}`),
+  nearbyStops: (lat: number, lon: number, radiusM = 2000) =>
+    get<NearbyStop[]>(`/stops/nearby?lat=${lat}&lon=${lon}&radius_m=${radiusM}`),
+  departures: (stopId: string, limit = 10) =>
+    get<StopDepartures>(`/stops/${encodeURIComponent(stopId)}/departures?limit=${limit}`),
+};
