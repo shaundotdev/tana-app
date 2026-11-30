@@ -64,9 +64,30 @@ class DepartureOut(BaseModel):
     direction: Literal["outbound", "inbound"]
     headsign: str
     trip_id: str
-    scheduled_time: datetime
+    time: datetime  # timetable time when scheduled, predicted arrival when live
     minutes_away: int
-    source: Literal["scheduled", "live"] = "scheduled"  # "live" arrives on day 3
+    source: Literal["scheduled", "live"]
+    vehicle_id: str | None = None  # set when live
+
+
+class VehicleOut(BaseModel):
+    vehicle_id: str
+    trip_id: str
+    route_id: str
+    direction: Literal["outbound", "inbound"]
+    lat: float
+    lon: float
+    dist_along_m: float
+    speed_kmh: float | None
+    off_route: bool
+    next_stop_id: str | None
+    next_stop_eta_s: float | None
+    reported_at: datetime
+
+
+class LiveSnapshot(BaseModel):
+    route_id: str
+    vehicles: list[VehicleOut]
 
 
 class StopDepartures(BaseModel):

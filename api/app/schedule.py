@@ -1,4 +1,5 @@
 """Scheduled departures from the sample timetable."""
+
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo

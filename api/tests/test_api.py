@@ -32,7 +32,7 @@ def test_departures_both_routes_and_directions(client):
     assert len(deps) == 8
     assert {d["route_id"] for d in deps} == {"phakalane-gamecity", "tlokweng-metsimotlhabe"}
     assert {d["direction"] for d in deps} == {"outbound", "inbound"}
-    times = [d["scheduled_time"] for d in deps]
+    times = [d["time"] for d in deps]
     assert times == sorted(times)
     assert all(0 <= d["minutes_away"] <= 30 for d in deps[:4])
     assert all(d["source"] == "scheduled" for d in deps)
@@ -46,4 +46,4 @@ def test_terminal_has_only_departures_away_from_it(client):
 
 def test_late_evening_rolls_over_to_next_morning(client):
     deps = client.get("/stops/phakalane/departures", params={"at": "2026-12-01T22:00:00"}).json()["departures"]
-    assert deps[0]["scheduled_time"].startswith("2026-12-02T06:00")
+    assert deps[0]["time"].startswith("2026-12-02T06:00")

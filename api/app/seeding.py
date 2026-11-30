@@ -1,4 +1,5 @@
 """Load seed/*.json into the database. Routes come from a file instead of an admin panel."""
+
 import json
 from datetime import datetime, time, timedelta
 from pathlib import Path

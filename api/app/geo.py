@@ -1,5 +1,6 @@
 """Small geo helpers. A local equirectangular projection is accurate to well under 1% across
 Greater Gaborone, which is plenty for ETAs and avoids needing PostGIS/pyproj in the prototype."""
+
 import math
 
 from shapely.geometry import LineString, Point
