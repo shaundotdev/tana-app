@@ -75,8 +75,8 @@ async function get<T>(path: string): Promise<T> {
 export const api = {
   routes: () => get<RouteSummary[]>('/routes'),
   route: (id: string) => get<RouteDetail>(`/routes/${encodeURIComponent(id)}`),
-  nearbyStops: (lat: number, lon: number, radiusM = 2000) =>
-    get<NearbyStop[]>(`/stops/nearby?lat=${lat}&lon=${lon}&radius_m=${radiusM}`),
+  nearbyStops: (lat: number, lon: number, radiusM = 2000, limit = 5) =>
+    get<NearbyStop[]>(`/stops/nearby?lat=${lat}&lon=${lon}&radius_m=${radiusM}&limit=${limit}`),
   departures: (stopId: string, limit = 10) =>
     get<StopDepartures>(`/stops/${encodeURIComponent(stopId)}/departures?limit=${limit}`),
 };

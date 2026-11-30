@@ -36,7 +36,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Driver mode shares your location so riders can see your bus."
+          "locationWhenInUsePermission": "Shows the bus stops nearest to you. In driver mode, it also shares your location so riders can see your bus."
         }
       ],
       "expo-notifications"
