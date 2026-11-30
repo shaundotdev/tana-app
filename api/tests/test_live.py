@@ -104,7 +104,7 @@ def test_websocket_snapshot_then_updates(client):
         assert msg["type"] == "vehicle" and msg["vehicle"]["vehicle_id"] == "bus-1"
 
         client.delete("/driver/vehicles/bus-1")
-        assert ws.receive_json() == {"type": "removed", "vehicle_id": "bus-1"}
+        assert ws.receive_json() == {"type": "removed", "vehicle_id": "bus-1", "reason": "unspecified"}
 
 
 def test_timetable_only_when_at_is_given(client):
@@ -126,3 +126,33 @@ def test_stale_vehicles_pruned():
     now[0] = 91
     assert store.count() == 0
     assert [v.vehicle_id for v in store.prune()] == ["b"] and store.vehicles == {}
+
+
+
+def test_assignment_from_nearest_terminus(client):
+    stops = client.get(f"/routes/{ROUTE}").json()["stops"]
+    first, last = stops[0], stops[-1]
+
+    a = client.get("/driver/assignment", params={"vehicle_id": "phone-1", "lat": first["lat"], "lon": first["lon"]}).json()
+    assert (a["route_id"], a["direction"]) == (ROUTE, "outbound")
+    assert a["origin"]["id"] == first["stop_id"] and a["destination"]["id"] == last["stop_id"]
+    assert a["trip_id"].startswith(f"{ROUTE}-out-") and a["distance_to_origin_m"] < 1
+
+    b = client.get("/driver/assignment", params={"vehicle_id": "phone-1", "lat": last["lat"], "lon": last["lon"]}).json()
+    assert (b["route_id"], b["direction"]) == (ROUTE, "inbound") and b["trip_id"].startswith(f"{ROUTE}-in-")
+
+
+def test_assignment_without_location_is_stable(client):
+    params = {"vehicle_id": "phone-xyz"}
+    a, b = (client.get("/driver/assignment", params=params).json() for _ in range(2))
+    assert a == b and a["distance_to_origin_m"] is None
+
+
+def test_end_trip_reason_is_broadcast(client):
+    post(client, *NEAR_SEBELE)
+    with client.websocket_connect(f"/live/routes/{ROUTE}") as ws:
+        ws.receive_json()  # snapshot
+        r = client.delete("/driver/vehicles/bus-1", params={"reason": "breakdown"})
+        assert r.json() == {"ok": True, "reason": "breakdown"}
+        assert ws.receive_json() == {"type": "removed", "vehicle_id": "bus-1", "reason": "breakdown"}
+    assert client.delete("/driver/vehicles/bus-1", params={"reason": "nonsense"}).status_code == 422

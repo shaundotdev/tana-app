@@ -56,5 +56,20 @@ def departures_for_stop(db: Session, stop_id: str, after: datetime, limit: int) 
     return out[:limit]
 
 
+LATE_GRACE = timedelta(minutes=10)
+
+
+def next_trip(route: Route, direction: str, now: datetime) -> tuple[Trip, datetime]:
+    """The next scheduled run in `direction`, departing its first stop at or after now (up to 10 min late)."""
+    candidates = [
+        (start, trip)
+        for day in (now.date(), now.date() + timedelta(days=1))
+        for trip in route.trips
+        if trip.direction == direction and (start := _at(day, trip, 0)) >= now - LATE_GRACE
+    ]
+    start, trip = min(candidates, key=lambda c: c[0])
+    return trip, start
+
+
 def _at(day: date, trip: Trip, offset_min: float) -> datetime:
     return datetime.combine(day, trip.start_time, tzinfo=TZ) + timedelta(minutes=offset_min)

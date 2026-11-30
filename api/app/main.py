@@ -1,6 +1,8 @@
 import asyncio
 import json
+import logging
 import math
+import zlib
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timedelta
 from typing import Annotated
@@ -16,9 +18,11 @@ from .eta import RouteShape, eta_seconds, load_shapes
 from .geo import haversine_m
 from .live import LiveStore, Position, VehicleState
 from .models import Route, RouteStop, Stop
-from .schedule import TZ, departures_for_stop, now_local
+from .schedule import TZ, departures_for_stop, next_trip, now_local
 from .schemas import (
+    Assignment,
     DepartureOut,
+    EndReason,
     LiveSnapshot,
     NearbyStop,
     RouteDetail,
@@ -26,6 +30,7 @@ from .schemas import (
     RouteSummary,
     StopDepartures,
     StopOut,
+    StopRef,
     TimetableSummary,
     VehicleOut,
 )
@@ -33,6 +38,15 @@ from .seeding import seed
 from .ws import LiveHub
 
 PRUNE_EVERY_S = 10
+
+# Audit trail of trip endings (Render keeps these in the service logs). Python prints nothing below
+# WARNING unless configured, so this logger gets its own handler.
+trip_log = logging.getLogger("tana.trips")
+trip_log.setLevel(logging.INFO)
+if not trip_log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(name)s %(message)s"))
+    trip_log.addHandler(_handler)
 
 store = LiveStore()
 hub = LiveHub()
@@ -256,14 +270,69 @@ async def post_position(pos: Position):
     return {"ok": True, "vehicle": vehicle}
 
 
+@app.get("/driver/assignment", response_model=Assignment)
+def driver_assignment(
+    db: Db,
+    vehicle_id: Annotated[str, Query(min_length=1, max_length=64)],
+    lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    lon: Annotated[float | None, Query(ge=-180, le=180)] = None,
+):
+    """The trip this bus runs next, so drivers never pick a route or direction themselves.
+
+    With a location: the next scheduled departure from the terminus nearest the bus (where it is
+    parked), heading to the other end. Without one: a fixed roster slot for the vehicle ID.
+    """
+    routes = db.scalars(
+        select(Route).options(
+            selectinload(Route.route_stops).selectinload(RouteStop.stop), selectinload(Route.trips)
+        )
+    ).all()
+    # Every terminus as a possible starting point: (route, direction, origin, destination).
+    starts = []
+    for r in sorted(routes, key=lambda r: r.id):
+        first, last = r.route_stops[0], r.route_stops[-1]
+        starts += [(r, "outbound", first, last), (r, "inbound", last, first)]
+    if not starts:
+        raise HTTPException(503, "No routes loaded")
+
+    distance = None
+    if lat is not None and lon is not None:
+        route, direction, origin, dest = min(starts, key=lambda s: haversine_m(lat, lon, s[2].stop.lat, s[2].stop.lon))
+        distance = round(haversine_m(lat, lon, origin.stop.lat, origin.stop.lon), 1)
+    else:
+        route, direction, origin, dest = starts[zlib.crc32(vehicle_id.encode()) % len(starts)]
+
+    trip, departs = next_trip(route, direction, now_local())
+    return Assignment(
+        vehicle_id=vehicle_id,
+        route_id=route.id,
+        route_name=route.name,
+        route_color=route.color,
+        direction=direction,
+        trip_id=trip.id,
+        origin=StopRef(id=origin.stop.id, name=origin.stop.name),
+        destination=StopRef(id=dest.stop.id, name=dest.stop.name),
+        scheduled_departure=departs,
+        distance_to_origin_m=distance,
+    )
+
+
 @app.delete("/driver/vehicles/{vehicle_id}")
-async def end_trip(vehicle_id: str):
-    """Driver taps End trip: the bus disappears for riders right away instead of after going stale."""
+async def end_trip(vehicle_id: str, reason: EndReason = "unspecified"):
+    """Ends a trip: the bus disappears for riders right away instead of after going stale.
+
+    `arrived` is sent automatically at the destination; anything else is an early end the driver
+    had to justify, and is logged for the operator.
+    """
     v = store.remove(vehicle_id)
     if v is None:
         raise HTTPException(404, f"Vehicle {vehicle_id!r} is not live")
-    await hub.broadcast(v.route_id, {"type": "removed", "vehicle_id": vehicle_id})
-    return {"ok": True}
+    trip_log.info(
+        "trip_ended vehicle=%s trip=%s route=%s direction=%s reason=%s early=%s",
+        vehicle_id, v.trip_id, v.route_id, v.direction, reason, reason != "arrived",
+    )  # fmt: skip
+    await hub.broadcast(v.route_id, {"type": "removed", "vehicle_id": vehicle_id, "reason": reason})
+    return {"ok": True, "reason": reason}
 
 
 @app.get("/live/routes/{route_id}", response_model=LiveSnapshot)

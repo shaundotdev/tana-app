@@ -94,3 +94,26 @@ class StopDepartures(BaseModel):
     stop: StopOut
     departures: list[DepartureOut]
     note: str = TIMETABLE_NOTE
+
+
+EndReason = Literal["arrived", "breakdown", "emergency", "diversion", "driver_unwell", "other", "unspecified"]
+
+
+class StopRef(BaseModel):
+    id: str
+    name: str
+
+
+class Assignment(BaseModel):
+    """The trip a bus is given: route, direction and scheduled run are set by the system, not the driver."""
+
+    vehicle_id: str
+    route_id: str
+    route_name: str
+    route_color: str
+    direction: Literal["outbound", "inbound"]
+    trip_id: str
+    origin: StopRef
+    destination: StopRef
+    scheduled_departure: datetime
+    distance_to_origin_m: float | None
