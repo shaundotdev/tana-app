@@ -3,7 +3,10 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { api, type Departure, type NearbyStop } from '@/lib/api';
+import { api, type Departure, type NearbyStop, type RouteDetail } from '@/lib/api';
+import { cachedRoutes, refreshRoutesCache } from '@/lib/cache';
+import { haversineM } from '@/lib/geo';
+import { scheduledDepartures } from '@/lib/timetable';
 
 export type BoardStop = { id: string; name: string; distance_m: number | null };
 export type Board = { stop: BoardStop; departures: Departure[] };
@@ -21,6 +24,8 @@ type State = {
   boards: Board[];
   origin: Origin | null;
   updatedAt: number | null;
+  /** True when the server couldn't be reached: stops and times come from the saved timetable. */
+  offline: boolean;
   message?: string;
 };
 
@@ -63,6 +68,24 @@ async function pickStops(ask: boolean): Promise<{ stops: BoardStop[]; origin: Or
   return { stops: [DEMO_STOP], origin: { kind: 'outside' } };
 }
 
+/** Offline version of pickStops: nearest stops from saved route data and the phone's GPS. */
+async function pickStopsOffline(routes: RouteDetail[]): Promise<{ stops: BoardStop[]; origin: Origin }> {
+  const { coords, origin } = await locate(false);
+  const all = new Map(routes.flatMap((r) => r.stops).map((s) => [s.stop_id, s]));
+  if (!coords) return { stops: [DEMO_STOP], origin: origin ?? { kind: 'no-location' } };
+  const byDistance = [...all.values()]
+    .map((s) => ({ id: s.stop_id, name: s.name, distance_m: haversineM(coords.latitude, coords.longitude, s.lat, s.lon) }))
+    .sort((a, b) => a.distance_m - b.distance_m);
+  const near = byDistance.filter((s) => s.distance_m <= WALKING_RADIUS_M).slice(0, MAX_STOPS);
+  if (near.length > 0) return { stops: near, origin: { kind: 'nearby' } };
+  const nearest = byDistance[0];
+  if (nearest && nearest.distance_m <= 50_000) return { stops: [nearest], origin: { kind: 'far', distance_m: nearest.distance_m } };
+  return { stops: [DEMO_STOP], origin: { kind: 'outside' } };
+}
+
+const offlineBoards = (routes: RouteDetail[], stops: BoardStop[]) =>
+  stops.map((stop) => ({ stop, departures: scheduledDepartures(routes, stop.id, Date.now(), DEPARTURES_PER_STOP) }));
+
 const fetchBoards = (stops: BoardStop[]) =>
   Promise.all(
     stops.map(async (stop) => ({ stop, departures: (await api.departures(stop.id, DEPARTURES_PER_STOP)).departures })),
@@ -74,7 +97,13 @@ const fetchBoards = (stops: BoardStop[]) =>
  * on pull-to-refresh and whenever the app returns to the foreground.
  */
 export function useNearbyDepartures() {
-  const [state, setState] = useState<State>({ status: 'loading', boards: [], origin: null, updatedAt: null });
+  const [state, setState] = useState<State>({
+    status: 'loading',
+    boards: [],
+    origin: null,
+    updatedAt: null,
+    offline: false,
+  });
   const stopsRef = useRef<BoardStop[]>([]);
 
   const reload = useCallback(async (askPermission = false) => {
@@ -83,9 +112,17 @@ export function useNearbyDepartures() {
       const { stops, origin } = await pickStops(askPermission);
       stopsRef.current = stops;
       const boards = await fetchBoards(stops);
-      setState({ status: 'ready', boards, origin, updatedAt: Date.now() });
+      setState({ status: 'ready', boards, origin, updatedAt: Date.now(), offline: false });
+      refreshRoutesCache(); // keep the offline timetable fresh
     } catch (e) {
-      setState((s) => ({ ...s, status: 'error', message: (e as Error).message }));
+      const routes = await cachedRoutes();
+      if (!routes) {
+        setState((s) => ({ ...s, status: 'error', message: (e as Error).message }));
+        return;
+      }
+      const { stops, origin } = await pickStopsOffline(routes);
+      stopsRef.current = stops;
+      setState({ status: 'ready', boards: offlineBoards(routes, stops), origin, updatedAt: Date.now(), offline: true });
     }
   }, []);
 
@@ -93,9 +130,14 @@ export function useNearbyDepartures() {
     if (stopsRef.current.length === 0) return;
     try {
       const boards = await fetchBoards(stopsRef.current);
-      setState((s) => ({ ...s, status: 'ready', boards, updatedAt: Date.now() }));
+      setState((s) => ({ ...s, status: 'ready', boards, updatedAt: Date.now(), offline: false }));
     } catch {
-      // Keep showing the last departures; the next tick tries again.
+      // Lost the connection: switch these stops to the saved timetable; the next tick tries again.
+      const routes = await cachedRoutes();
+      if (routes) {
+        const boards = offlineBoards(routes, stopsRef.current);
+        setState((s) => ({ ...s, status: 'ready', boards, updatedAt: Date.now(), offline: true }));
+      }
     }
   }, []);
 

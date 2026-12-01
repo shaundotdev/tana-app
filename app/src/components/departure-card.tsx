@@ -43,7 +43,20 @@ export function DepartureHeader() {
   );
 }
 
-export function DepartureCard({ board, now, nearest }: { board: Board; now: number; nearest?: boolean }) {
+type AlertProps = {
+  /** Opens the "Notify me" sheet for this bus. */
+  onAlert?: (d: Departure) => void;
+  /** Trip IDs that already have an alert at this stop. */
+  alertTrips?: Set<string>;
+};
+
+export function DepartureCard({
+  board,
+  now,
+  nearest,
+  onAlert,
+  alertTrips,
+}: { board: Board; now: number; nearest?: boolean } & AlertProps) {
   const { stop } = board;
   const upcoming = upcomingDepartures(board.departures, now);
 
@@ -83,7 +96,13 @@ export function DepartureCard({ board, now, nearest }: { board: Board; now: numb
         <View style={styles.rows}>
           <DepartureHeader />
           {upcoming.map(({ d, ms }) => (
-            <DepartureRow key={`${d.trip_id}-${d.source}`} d={d} ms={ms} />
+            <DepartureRow
+              key={`${d.trip_id}-${d.source}`}
+              d={d}
+              ms={ms}
+              onAlert={onAlert}
+              alertOn={alertTrips?.has(d.trip_id)}
+            />
           ))}
         </View>
       )}
@@ -91,7 +110,17 @@ export function DepartureCard({ board, now, nearest }: { board: Board; now: numb
   );
 }
 
-export function DepartureRow({ d, ms }: { d: Departure; ms: number }) {
+export function DepartureRow({
+  d,
+  ms,
+  onAlert,
+  alertOn = false,
+}: {
+  d: Departure;
+  ms: number;
+  onAlert?: (d: Departure) => void;
+  alertOn?: boolean;
+}) {
   const live = d.source === 'live';
   const arrival = arrivalText(ms, d.time);
   return (
@@ -114,6 +143,16 @@ export function DepartureRow({ d, ms }: { d: Departure; ms: number }) {
           {arrival.value}
         </Text>
         <SourceBadge live={live} size="sm" />
+        {onAlert && (
+          <Pressable
+            onPress={() => onAlert(d)}
+            hitSlop={8}
+            style={[styles.bell, alertOn && styles.bellOn]}
+            accessibilityRole="button"
+            accessibilityLabel={alertOn ? `Alert set for the bus to ${d.headsign}. Change it` : `Notify me about the bus to ${d.headsign}`}>
+            <Icon name={alertOn ? 'bellOn' : 'bell'} size={14} color={alertOn ? UI.primaryInk : UI.textSecondary} />
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -136,5 +175,15 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   rowMain: { flex: 1, gap: 2 },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  bell: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: UI.hairline,
+  },
+  bellOn: { backgroundColor: UI.primary, borderColor: UI.primary },
   prefix: { fontSize: 13, fontWeight: '500', letterSpacing: 0, color: UI.textSecondary },
 });

@@ -1,11 +1,15 @@
 import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { type AlertTarget, AlertSheet } from '@/components/alert-sheet';
+import { AlertsCard } from '@/components/alerts-card';
 import { DepartureCard, formatDistance } from '@/components/departure-card';
 import { Icon } from '@/components/icon';
 import { ModeSwitch } from '@/components/mode-switch';
 import { Notice, PillButton, SourceLegend } from '@/components/ui';
 import { Radius, Space, Type, UI } from '@/constants/tana';
+import { useAlerts } from '@/hooks/use-alerts';
 import { type Origin, useNearbyDepartures } from '@/hooks/use-nearby-departures';
 import { useNow } from '@/hooks/use-now';
 
@@ -26,7 +30,14 @@ function originMessage(origin: Origin): string | null {
 
 export default function RiderHome() {
   const now = useNow(1000);
-  const { status, boards, origin, updatedAt, message, reload } = useNearbyDepartures();
+  const { status, boards, origin, updatedAt, offline, message, reload } = useNearbyDepartures();
+  const alerts = useAlerts();
+  const [alertTarget, setAlertTarget] = useState<AlertTarget | null>(null);
+  const alertTripsByStop = useMemo(() => {
+    const m = new Map<string, Set<string>>();
+    for (const a of alerts) m.set(a.stopId, (m.get(a.stopId) ?? new Set()).add(a.tripId));
+    return m;
+  }, [alerts]);
   const firstLoad = status === 'loading' && boards.length === 0;
   const notice = origin ? originMessage(origin) : null;
 
@@ -56,6 +67,12 @@ export default function RiderHome() {
         </View>
       </View>
 
+      {offline && (
+        <Notice icon="offline" tone="sky">
+          You&apos;re offline, so these are timetable times. Live buses come back when you reconnect.
+        </Notice>
+      )}
+
       {notice && origin && (
         <Notice
           icon="location"
@@ -78,8 +95,17 @@ export default function RiderHome() {
         </Notice>
       )}
 
+      <AlertsCard alerts={alerts} now={now} />
+
       {boards.map((b, i) => (
-        <DepartureCard key={b.stop.id} board={b} now={now} nearest={i === 0 && origin?.kind === 'nearby'} />
+        <DepartureCard
+          key={b.stop.id}
+          board={b}
+          now={now}
+          nearest={i === 0 && origin?.kind === 'nearby'}
+          onAlert={(d) => setAlertTarget({ departure: d, stop: { id: b.stop.id, name: b.stop.name } })}
+          alertTrips={alertTripsByStop.get(b.stop.id)}
+        />
       ))}
 
       {boards.length > 0 && (
@@ -91,6 +117,7 @@ export default function RiderHome() {
       <Text style={[Type.micro, styles.disclaimer]}>
         Concept app, not affiliated with TANA or the Government of Botswana. Buses and timetable are simulated.
       </Text>
+      <AlertSheet target={alertTarget} onClose={() => setAlertTarget(null)} />
     </ScrollView>
   );
 }

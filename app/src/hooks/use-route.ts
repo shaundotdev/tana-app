@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api, type RouteDetail } from '@/lib/api';
+import { cachedRoutes } from '@/lib/cache';
 
 type State =
   | { status: 'loading'; route: RouteDetail | null }
@@ -17,7 +18,9 @@ export function useRoute(id: string | undefined) {
     try {
       setState({ status: 'ready', route: await api.route(id) });
     } catch (e) {
-      setState((s) => ({ status: 'error', route: s.route, message: (e as Error).message }));
+      const cached = (await cachedRoutes())?.find((r) => r.id === id); // offline: last saved copy
+      if (cached) setState({ status: 'ready', route: cached });
+      else setState((s) => ({ status: 'error', route: s.route, message: (e as Error).message }));
     }
   }, [id]);
 

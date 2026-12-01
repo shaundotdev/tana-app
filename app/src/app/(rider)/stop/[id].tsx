@@ -1,12 +1,14 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { type AlertTarget, AlertSheet } from '@/components/alert-sheet';
 import { DepartureHeader, DepartureRow, upcomingDepartures } from '@/components/departure-card';
 import { Icon } from '@/components/icon';
 import { RouteMap } from '@/components/route-map';
 import { Card, Notice, SourceLegend } from '@/components/ui';
 import { Radius, Space, Type, UI } from '@/constants/tana';
+import { useAlerts } from '@/hooks/use-alerts';
 import { useLiveVehicles } from '@/hooks/use-live-vehicles';
 import { useNow } from '@/hooks/use-now';
 import { useRoutes } from '@/hooks/use-routes';
@@ -17,7 +19,10 @@ import { pastel } from '@/lib/color';
 export default function StopScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const now = useNow(1000);
-  const { status, data, updatedAt, message, reload } = useStopDepartures(id);
+  const { status, data, updatedAt, offline, message, reload } = useStopDepartures(id);
+  const alerts = useAlerts();
+  const [alertTarget, setAlertTarget] = useState<AlertTarget | null>(null);
+  const alertTrips = useMemo(() => new Set(alerts.filter((a) => a.stopId === id).map((a) => a.tripId)), [alerts, id]);
   const { routes } = useRoutes();
 
   const serving = useMemo(() => routes.filter((r) => r.stops.some((s) => s.stop_id === id)), [routes, id]);
@@ -64,6 +69,12 @@ export default function StopScreen() {
           </View>
         )}
 
+        {offline && (
+          <Notice icon="offline" tone="sky">
+            You&apos;re offline, so these are timetable times. Live buses come back when you reconnect.
+          </Notice>
+        )}
+
         {status === 'error' && (
           <Notice icon="warning" tone="rose" onPress={() => reload()} action="Tap to retry">
             {message ?? 'Something went wrong.'}
@@ -73,18 +84,25 @@ export default function StopScreen() {
         <Card style={styles.card}>
           <View style={styles.cardTitle}>
             <Text style={Type.heading}>Buses arriving here</Text>
-            <Text style={Type.caption}>Next 10, live where tracked</Text>
+            <Text style={Type.caption}>Tap the bell to be notified before a bus arrives</Text>
           </View>
           {status === 'loading' && data === null && <ActivityIndicator color={UI.primaryInk} />}
           {data && upcoming.length === 0 && <Text style={Type.subhead}>No more buses today.</Text>}
           {upcoming.length > 0 && <DepartureHeader />}
           {upcoming.map(({ d, ms }) => (
-            <DepartureRow key={`${d.trip_id}-${d.source}`} d={d} ms={ms} />
+            <DepartureRow
+              key={`${d.trip_id}-${d.source}`}
+              d={d}
+              ms={ms}
+              alertOn={alertTrips.has(d.trip_id)}
+              onAlert={(dep) => stop && setAlertTarget({ departure: dep, stop: { id, name: stop.name } })}
+            />
           ))}
         </Card>
 
         <SourceLegend updatedSecondsAgo={updatedAt ? Math.max(0, Math.round((now - updatedAt) / 1000)) : null} />
       </ScrollView>
+      <AlertSheet target={alertTarget} onClose={() => setAlertTarget(null)} />
     </>
   );
 }
