@@ -88,15 +88,31 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Rounded pastel button. */
-export function PillButton({ label, icon, onPress }: { label: string; icon?: IconName; onPress: () => void }) {
+/** Rounded pastel button: blue for the main action, rose for stopping something. */
+export function PillButton({
+  label,
+  icon,
+  onPress,
+  tone = 'primary',
+  disabled = false,
+}: {
+  label: string;
+  icon?: IconName;
+  onPress: () => void;
+  tone?: 'primary' | 'danger';
+  disabled?: boolean;
+}) {
+  const bg = tone === 'danger' ? UI.rose : UI.primary;
+  const ink = tone === 'danger' ? UI.roseInk : UI.primaryInk;
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && { opacity: 0.7 }]}
-      accessibilityRole="button">
-      {icon && <Icon name={icon} size={18} color={UI.primaryInk} />}
-      <Text style={styles.buttonText}>{label}</Text>
+      disabled={disabled}
+      style={({ pressed }) => [styles.button, { backgroundColor: bg }, (pressed || disabled) && { opacity: 0.55 }]}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}>
+      {icon && <Icon name={icon} size={18} color={ink} />}
+      <Text style={[styles.buttonText, { color: ink }]}>{label}</Text>
     </Pressable>
   );
 }

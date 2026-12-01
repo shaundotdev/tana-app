@@ -83,16 +83,51 @@ export type LiveMessage =
 
 export class ApiError extends Error {}
 
-async function get<T>(path: string): Promise<T> {
+/** What the driver app sends (api/app/live.py Position); the simulator posts the same shape. */
+export type PositionReport = {
+  vehicle_id: string;
+  trip_id: string;
+  route_id: string;
+  lat: number;
+  lon: number;
+  speed_kmh: number | null;
+  direction: Vehicle['direction'];
+  timestamp: string;
+};
+
+/** Why a trip ended. "arrived" is automatic; the rest are early ends the driver has to give. */
+export type EndReason = 'arrived' | 'breakdown' | 'emergency' | 'diversion' | 'driver_unwell' | 'other' | 'unspecified';
+
+/** The trip the system gives a bus (api/app/schemas.py Assignment). Drivers don't choose it. */
+export type Assignment = {
+  vehicle_id: string;
+  route_id: string;
+  route_name: string;
+  route_color: string;
+  direction: Vehicle['direction'];
+  trip_id: string;
+  origin: { id: string; name: string };
+  destination: { id: string; name: string };
+  scheduled_departure: string;
+  distance_to_origin_m: number | null;
+};
+
+async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`);
+    res = await fetch(`${API_URL}${path}`, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
   } catch {
     throw new ApiError(`Can't reach the server (${API_URL}).`);
   }
   if (!res.ok) throw new ApiError(`Server error ${res.status} for ${path}`);
   return (await res.json()) as T;
 }
+
+const get = <T>(path: string) => request<T>('GET', path);
 
 export const api = {
   routes: () => get<RouteSummary[]>('/routes'),
@@ -101,4 +136,11 @@ export const api = {
     get<NearbyStop[]>(`/stops/nearby?lat=${lat}&lon=${lon}&radius_m=${radiusM}&limit=${limit}`),
   departures: (stopId: string, limit = 10) =>
     get<StopDepartures>(`/stops/${encodeURIComponent(stopId)}/departures?limit=${limit}`),
+  postPosition: (p: PositionReport) => request<{ ok: true; vehicle: Vehicle }>('POST', '/driver/positions', p),
+  endTrip: (vehicleId: string, reason: EndReason) =>
+    request<{ ok: true }>('DELETE', `/driver/vehicles/${encodeURIComponent(vehicleId)}?reason=${reason}`),
+  assignment: (vehicleId: string, lat?: number, lon?: number) =>
+    get<Assignment>(
+      `/driver/assignment?vehicle_id=${encodeURIComponent(vehicleId)}${lat !== undefined && lon !== undefined ? `&lat=${lat}&lon=${lon}` : ''}`,
+    ),
 };
