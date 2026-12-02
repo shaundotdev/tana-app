@@ -21,5 +21,5 @@ Save the result as `docs/demo.mp4`. Keep it under about 50 MB so GitHub shows it
 | 9 | 1:15 | Switch back to Rider. Turn on Airplane mode, pull to refresh: offline notice and timetable times. | "With no signal it falls back to the timetable stored on the phone." |
 | 10 | 1:25 | The alert banner arrives (or cut to it if it came earlier). End on the home screen. | "Built with Expo, FastAPI and Postgres. Buses are simulated." |
 
-**Screenshots for the README** (save in `docs/screenshots/`): `home.png`, `map.png`, `stop.png` and `driver.png` (an active trip).
+**Screenshots for the README** (save in `docs/screenshots/`): `home.jpg`, `map.jpg`, `route.jpg` and `driver.jpg` (an active trip).
 Take them with side button + volume up.

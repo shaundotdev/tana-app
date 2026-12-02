@@ -11,10 +11,9 @@ phone.
 > **Unofficial concept.** Not affiliated with TANA or the Government of Botswana. Bus positions and the
 > timetable are simulated.
 
-<!-- Phone screenshots: save them in docs/screenshots/ with these names. -->
-| Home | Live map | Stop | Driver |
-| ---- | -------- | ---- | ------ |
-| ![Home](docs/screenshots/home.png) | ![Live map](docs/screenshots/map.png) | ![Stop](docs/screenshots/stop.png) | ![Driver](docs/screenshots/driver.png) |
+| Buses near you | Live map | Route | Driver |
+| -------------- | -------- | ----- | ------ |
+| <img src="docs/screenshots/home.jpg" width="200" alt="Home: nearby stop with live and scheduled arrival times"> | <img src="docs/screenshots/map.jpg" width="200" alt="Live map with four buses on two routes"> | <img src="docs/screenshots/route.jpg" width="200" alt="Route screen: stops in order with the next arrival at each"> | <img src="docs/screenshots/driver.jpg" width="200" alt="Driver mode during a live trip"> |
 
 **Demo video:** [docs/demo.mp4](docs/demo.mp4) (how it was recorded: [docs/demo-script.md](docs/demo-script.md))
 
