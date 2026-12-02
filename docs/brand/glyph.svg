@@ -1,0 +1,21 @@
+<!-- TANA Bus concept mark: front of an electric bus with a leaf badge. 1024 x 1024 artboard, transparent. -->
+<g id="glyph">
+  <!-- wheels -->
+  <rect x="338" y="700" width="96" height="104" rx="30" fill="#1F4F8C"/>
+  <rect x="590" y="700" width="96" height="104" rx="30" fill="#1F4F8C"/>
+  <!-- body -->
+  <rect x="282" y="226" width="460" height="520" rx="96" fill="#2D6BB8"/>
+  <!-- destination band -->
+  <rect x="392" y="262" width="240" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.9"/>
+  <!-- windscreen -->
+  <rect x="334" y="326" width="356" height="214" rx="40" fill="#EAF2FE"/>
+  <!-- headlights and grille -->
+  <circle cx="384" cy="630" r="34" fill="#FFFFFF"/>
+  <circle cx="640" cy="630" r="34" fill="#FFFFFF"/>
+  <rect x="456" y="614" width="112" height="32" rx="16" fill="#FFFFFF" fill-opacity="0.55"/>
+  <!-- leaf badge -->
+  <circle cx="724" cy="250" r="104" fill="#FFFFFF"/>
+  <circle cx="724" cy="250" r="84" fill="#DDF3E6"/>
+  <path d="M674 300 C670 226 712 192 780 194 C784 262 748 302 674 300 Z" fill="#23764E"/>
+  <path d="M680 294 C700 266 724 244 756 222" stroke="#DDF3E6" stroke-width="10" stroke-linecap="round" fill="none"/>
+</g>

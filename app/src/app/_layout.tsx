@@ -3,7 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 
 import { AlertWatcher } from '@/components/alert-watcher';
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { SplashOverlay } from '@/components/splash-overlay';
 import { UI } from '@/constants/tana';
 import { configureNotifications } from '@/lib/alerts';
 
@@ -27,7 +27,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="dark" />
-      <AnimatedSplashOverlay />
+      <SplashOverlay />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(rider)" />
         <Stack.Screen name="(driver)" />

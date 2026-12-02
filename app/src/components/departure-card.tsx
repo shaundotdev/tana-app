@@ -128,9 +128,10 @@ export function DepartureRow({
       style={styles.row}
       accessible
       accessibilityLabel={`${d.route_name} bus to ${d.headsign}, ${arrival.spoken}, ${live ? 'live estimate' : 'scheduled time'}`}>
-      <RouteGlyph color={d.route_color} size={36} />
+      <RouteGlyph color={d.route_color} size={32} />
       <View style={styles.rowMain}>
-        <Text style={Type.body} numberOfLines={1}>
+        {/* Long Setswana place names shrink slightly rather than being cut off. */}
+        <Text style={Type.body} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           {d.headsign}
         </Text>
         <Text style={Type.caption} numberOfLines={1}>
@@ -172,9 +173,9 @@ const styles = StyleSheet.create({
     borderBottomColor: UI.hairline,
   },
   columnLabel: { fontSize: 11, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', color: UI.textTertiary },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rowMain: { flex: 1, gap: 2 },
-  rowEnd: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  rowEnd: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bell: {
     width: 30,
     height: 30,
